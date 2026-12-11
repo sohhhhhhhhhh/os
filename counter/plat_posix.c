@@ -22,11 +22,11 @@ static int    g_master_fd = -1;
 
 int plat_init(void)
 {
-    //семафор с именем = замок, который видят все процессы
-    g_lock = sem_open(SEM_NAME, O_CREAT, 0644, 1);
+    //семафор с именем, замок, который видят все процессы
+    g_lock = sem_open(SEM_NAME, O_CREAT, 0644, 1);//
     if (g_lock == SEM_FAILED) return -1;
 
-    //общая память: кусок памяти с именем, один на все процессы
+    //общая память
     int fd = shm_open(SHM_NAME, O_CREAT | O_RDWR, 0644);
     if (fd < 0) return -1;
 
@@ -39,7 +39,7 @@ int plat_init(void)
         }
     }
 
-    void *mem = mmap(NULL, sizeof(int), PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    void *mem = mmap(NULL, sizeof(int), PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);//дключает общую память /counter_shm к процессу и возвращает адрес, по которому можно читать и менять счётчик.
     close(fd);
     if (mem == MAP_FAILED) return -1;
     g_shared = (int *)mem;
@@ -78,28 +78,28 @@ int *plat_counter(void) { return g_shared; }
 
 void plat_lock(void)
 {
-    while (sem_wait(g_lock) != 0 && errno == EINTR) {}
+    while (sem_wait(g_lock) != 0 && errno == EINTR) {}// Забирает разрешение или ждёт. Код повторяет попытку, если ожидание прервано сигналом и errno == EINTR
 }
 
-void plat_unlock(void) { sem_post(g_lock); }
+void plat_unlock(void) { sem_post(g_lock); } // возвращает разрешение
 
 // flock держится пока процесс жив, умер = ядро само отпустит
 int plat_try_master(void)
 {
     if (g_master_fd < 0)
-        g_master_fd = open(MASTER_FILE, O_CREAT | O_RDWR | O_CLOEXEC, 0644);
+        g_master_fd = open(MASTER_FILE, O_CREAT | O_RDWR | O_CLOEXEC, 0644);//открывает counter.lock, дескриптор хранится в g_master_fd. Флаг O_CLOEXEC закрывает унаследованный дескриптор при успешном exec, чтобы копия не продолжала держать его после запуска. При обычном завершении процесса ядро закрывает его дескрипторы.
     if (g_master_fd < 0) return 0;
-    return flock(g_master_fd, LOCK_EX | LOCK_NB) == 0;
+    return flock(g_master_fd, LOCK_EX | LOCK_NB) == 0; // пытается получить эксклюзивную блокировку без ожидания.
 }
 
 //потоки
 
 struct plat_thread {
-    pthread_t id;
-    void (*fn)(void);
+    pthread_t id; // какой поток потом ждать
+    void (*fn)(void); // какую функцию запустить в этом потоке
 };
 
-static void *thread_entry(void *arg)
+static void *thread_entry(void *arg)//Функция, с которой новый поток начнёт работу.
 {
     plat_thread *t = (plat_thread *)arg;
     t->fn();
@@ -108,17 +108,17 @@ static void *thread_entry(void *arg)
 
 plat_thread *plat_thread_start(void (*fn)(void))
 {
-    plat_thread *t = malloc(sizeof(*t));
+    plat_thread *t = malloc(sizeof(*t)); //
     if (!t) return NULL;
-    t->fn = fn;
-    if (pthread_create(&t->id, NULL, thread_entry, t) != 0) {
+    t->fn = fn;//кладёт в структуру указатель на timer_thread. Второе поле, t->id, заполнит pthread_create.
+    if (pthread_create(&t->id, NULL, thread_entry, t) != 0) {	//&t->id Адрес поля, куда pthread_create запишет идентификатор потока.
         free(t);
         return NULL;
     }
     return t;
 }
 
-void plat_thread_join(plat_thread *t)
+void plat_thread_join(plat_thread *t)//дождаться потока и освободить память
 {
     if (!t) return;
     pthread_join(t->id, NULL);

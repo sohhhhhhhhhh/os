@@ -1,0 +1,11 @@
+if(WIN32)
+    set(SERIAL_SOURCE serial_win.c)
+else()
+    set(SERIAL_SOURCE serial_posix.c)
+endif()
+
+add_executable(temp_logger temp_logger.c logger_fs.c ${SERIAL_SOURCE})
+add_executable(temperature_sim simulator.c ${SERIAL_SOURCE})
+if(NOT WIN32)
+    target_link_libraries(temperature_sim PRIVATE m)
+endif()

@@ -5,7 +5,7 @@ if(WIN32)
 else()
     target_sources(counter PRIVATE plat_posix.c)
     find_package(Threads REQUIRED)
-    target_link_libraries(counter PRIVATE Threads::Threads)
+    target_link_libraries(counter PRIVATE Threads::Threads) #даёт сборке флаги и библиотеки, нужные для POSIX-потоков
     #на старом линуксе shm_open лежит в librt
     if(NOT APPLE)
         target_link_libraries(counter PRIVATE rt)

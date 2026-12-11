@@ -15,7 +15,7 @@ struct bg_process {
 
 // винд берёт аргументы одной строкой надо самой расставить кавычки и экранировать \" и слэши перед кавычками
 // dst == NULL считаем длину
-static size_t quote_arg(const char *arg, char *dst)
+static size_t quote_arg(const char *arg, char *dst)//quote_arg обрабатывает один аргумент. strpbrk ищет пробельные символы и кавычки. Для простого аргумента strlen считает длину, а memcpy копирует его байты. Пустой аргумент или аргумент с пробелами заключается в кавычки. Обратные слэши перед кавычками учитываются отдельно, чтобы дочерняя программа с обычным разбором аргументов различила буквальную кавычку и границу аргумента.
 {
     size_t n = 0;
     int need_quotes = (*arg == '\0') || strpbrk(arg, " \t\n\v\"") != NULL;
@@ -51,7 +51,7 @@ static size_t quote_arg(const char *arg, char *dst)
 }
 
 static char *build_command_line(const char *const argv[])
-{
+{ //- build_command_line проходит по массиву дважды. Сначала вызывает quote_arg(..., NULL) и считает размер. Потом выделяет malloc буфер, записывает туда аргументы через пробел и добавляет '\0', признак конца строки C.
     size_t total = 0;
     for (int i = 0; argv[i]; i++)
         total += quote_arg(argv[i], NULL) + 1;
@@ -67,7 +67,7 @@ static char *build_command_line(const char *const argv[])
     cmd[pos] = '\0';
     return cmd;
 }
-
+//Путь C:\Program Files\app.exe в массиве уже один элемент. При превращении в строку его заключают в кавычки, чтобы сохранить границу аргумента.
 int bg_start(const char *const argv[], bg_process **out)
 {
     if (!argv || !argv[0] || !out) return BG_ERR_ARGS;
@@ -76,7 +76,7 @@ int bg_start(const char *const argv[], bg_process **out)
     char *cmd = build_command_line(argv);
     if (!cmd) return BG_ERR_NOMEM;
 
-    STARTUPINFOA si;
+    STARTUPINFOA si;// Затем bg_start обнуляет системные структуры через ZeroMemory, заполняет размер si.cb и вызывает CreateProcessA. При ошибке сразу сохраняет GetLastError(). При успехе в PROCESS_INFORMATION есть PID, дескриптор процесса и дескриптор его первого потока. Первый поток библиотеке отдельно не нужен, поэтому CloseHandle(pi.hThread) закрывает этот дескриптор. Дескриптор процесса хранится до bg_free.
     PROCESS_INFORMATION pi;
     ZeroMemory(&si, sizeof(si));
     si.cb = sizeof(si);
@@ -106,7 +106,7 @@ int bg_start(const char *const argv[], bg_process **out)
 }
 
 static int wait_impl(bg_process *p, int *exit_code, DWORD timeout)
-{
+{//wait_impl вызывает WaitForSingleObject с тайм-аутом 0 для проверки или INFINITE для ожидания. WAIT_TIMEOUT означает, что процесс ещё работает. После WAIT_OBJECT_0 код завершения читается функцией GetExitCodeProcess. Здесь CloseHandle освобождает ресурс ОС, а free освобождает память нашей структуры.
     if (!p) return BG_ERR_ARGS;
 
     if (!p->finished) {
@@ -139,3 +139,4 @@ void bg_free(bg_process *p)
     CloseHandle(p->process);
     free(p);
 }
+//еще про bg-test: main берёт &argv[1], то есть передаёт библиотеке список начиная с имени запускаемой программы. Утилита до трёх раз проверяет результат через bg_try_wait, печатает свои сообщения и делает паузу sleep_ms(300). Потом ждёт через bg_wait и печатает код ребёнка.

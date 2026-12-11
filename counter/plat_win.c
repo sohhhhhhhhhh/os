@@ -8,7 +8,7 @@
 #define LOCK_NAME   "counter_lock"
 #define MASTER_NAME "counter_master"
 
-static HANDLE g_lock;    // мьютекс с именем = замок на все процессы
+static HANDLE g_lock; // мьютекс с именем = замок на все процессы
 static HANDLE g_master;  // мьютекс главного
 static int   *g_shared;
 
@@ -16,7 +16,7 @@ int plat_init(void)
 {
     SetConsoleOutputCP(CP_UTF8); // чтобы русский не ломался
 
-    g_lock = CreateMutexA(NULL, FALSE, LOCK_NAME);
+    g_lock = CreateMutexA(NULL, FALSE, LOCK_NAME);//открывает именованный counter_master.
     if (!g_lock) return -1;
 
     //общая память: если такая уже есть,то она прст откроется
@@ -46,15 +46,15 @@ void plat_sleep_ms(int ms) { Sleep((DWORD)ms); }
 int *plat_counter(void) { return g_shared; }
 
 // WAIT_ABANDONED тоже ок: тот кто держал замок умер, теперь он наш
-void plat_lock(void)   { WaitForSingleObject(g_lock, INFINITE); }
-void plat_unlock(void) { ReleaseMutex(g_lock); }
+void plat_lock(void)   { WaitForSingleObject(g_lock, INFINITE); }// ждёт именованный мьютекс.
+void plat_unlock(void) { ReleaseMutex(g_lock); }//освобождает мьютекс от имени потока-владельца.
 
 int plat_try_master(void)
 {
     if (!g_master) g_master = CreateMutexA(NULL, FALSE, MASTER_NAME);
     if (!g_master) return 0;
-    DWORD r = WaitForSingleObject(g_master, 0);
-    return r == WAIT_OBJECT_0 || r == WAIT_ABANDONED;
+    DWORD r = WaitForSingleObject(g_master, 0);// проверяет его без ожидания.
+    return r == WAIT_OBJECT_0 || r == WAIT_ABANDONED; //означает, что мьютекс получен. WAIT_ABANDONED также передаёт владение, когда прежний поток-владелец завершился, не освободив мьютекс.
 }
 
 //потоки
@@ -87,7 +87,7 @@ plat_thread *plat_thread_start(void (*fn)(void))
 void plat_thread_join(plat_thread *t)
 {
     if (!t) return;
-    WaitForSingleObject(t->h, INFINITE);
+    WaitForSingleObject(t->h, INFINITE);//
     CloseHandle(t->h);
     free(t);
 }

@@ -2,11 +2,11 @@
 
 static int g_last_os_error = 0;
 
-void bg_set_os_error(int err) { g_last_os_error = err; }
+void bg_set_os_error(int err) { g_last_os_error = err; }//	Внутренняя функция. Сохраняет системный номер ошибки в g_last_os_error.
 
-int bg_last_os_error(void) { return g_last_os_error; }
+int bg_last_os_error(void) { return g_last_os_error; }//	Читает этот сохранённый номер. Он имеет смысл после ошибки, для которой библиотека его записала.
 
-const char *bg_strerror(int code)
+const char *bg_strerror(int code) //Через switch переводит код библиотеки в текст.
 {
     switch (code) {
     case BG_OK:        return "ok";
